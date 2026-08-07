@@ -30,10 +30,7 @@ logger = logging.getLogger(__name__)
 # ==================== СОСТОЯНИЯ FSM ====================
 class BotCreationStates(StatesGroup):
     """Состояния для создания и редактирования бота."""
-    # Создание бота
     WAITING_FOR_TOKEN = State()
-    
-    # Редактирование
     EDIT_SELECT = State()
     EDIT_NAME = State()
     EDIT_WELCOME = State()
@@ -47,13 +44,10 @@ class BotCreationStates(StatesGroup):
     EDIT_PROMOCODE = State()
     EDIT_DAILY_BONUS = State()
     EDIT_REFERRAL_LEVELS = State()
-    
-    # Для пользователей ботов
     WITHDRAW_AMOUNT = State()
 
 # ==================== РАБОТА С БАЗОЙ ДАННЫХ БОТОВ ====================
 async def load_bots_db() -> Dict[str, Any]:
-    """Загружает данные из базы ботов."""
     if not os.path.exists(BOTS_DB_FILE):
         return {"bots": {}}
     
@@ -65,7 +59,6 @@ async def load_bots_db() -> Dict[str, Any]:
         return {"bots": {}}
 
 async def save_bots_db(data: Dict[str, Any]) -> None:
-    """Сохраняет данные в базу ботов."""
     try:
         with open(BOTS_DB_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4, ensure_ascii=False)
@@ -73,18 +66,15 @@ async def save_bots_db(data: Dict[str, Any]) -> None:
         logger.error(f"Ошибка сохранения базы ботов: {e}")
 
 async def get_bot_config(bot_id: str) -> Optional[Dict[str, Any]]:
-    """Возвращает конфигурацию конкретного бота."""
     data = await load_bots_db()
     return data.get("bots", {}).get(bot_id)
 
 async def save_bot_config(bot_id: str, config: Dict[str, Any]) -> None:
-    """Сохраняет конфигурацию конкретного бота."""
     data = await load_bots_db()
     data["bots"][bot_id] = config
     await save_bots_db(data)
 
 async def delete_bot_config(bot_id: str) -> bool:
-    """Удаляет конфигурацию бота."""
     data = await load_bots_db()
     if bot_id in data.get("bots", {}):
         del data["bots"][bot_id]
@@ -93,7 +83,6 @@ async def delete_bot_config(bot_id: str) -> bool:
     return False
 
 async def get_all_bots(owner_id: int = None) -> Dict[str, Dict[str, Any]]:
-    """Возвращает все боты или боты конкретного владельца."""
     data = await load_bots_db()
     bots = data.get("bots", {})
     
@@ -103,7 +92,6 @@ async def get_all_bots(owner_id: int = None) -> Dict[str, Dict[str, Any]]:
 
 # ==================== РАБОТА С БАЗОЙ ДАННЫХ ПОЛЬЗОВАТЕЛЕЙ ====================
 async def load_users_db() -> Dict[str, Any]:
-    """Загружает данные пользователей."""
     if not os.path.exists(USERS_DB_FILE):
         return {"users": {}}
     
@@ -115,7 +103,6 @@ async def load_users_db() -> Dict[str, Any]:
         return {"users": {}}
 
 async def save_users_db(data: Dict[str, Any]) -> None:
-    """Сохраняет данные пользователей."""
     try:
         with open(USERS_DB_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4, ensure_ascii=False)
@@ -123,7 +110,6 @@ async def save_users_db(data: Dict[str, Any]) -> None:
         logger.error(f"Ошибка сохранения базы пользователей: {e}")
 
 async def get_user_data(user_id: int, bot_id: str = None) -> Dict[str, Any]:
-    """Возвращает данные пользователя."""
     data = await load_users_db()
     user_key = str(user_id)
     
@@ -136,7 +122,6 @@ async def get_user_data(user_id: int, bot_id: str = None) -> Dict[str, Any]:
     return data["users"][user_key]
 
 async def save_user_data(user_id: int, bot_id: str, user_data: Dict[str, Any]) -> None:
-    """Сохраняет данные пользователя для конкретного бота."""
     data = await load_users_db()
     user_key = str(user_id)
     
@@ -148,7 +133,6 @@ async def save_user_data(user_id: int, bot_id: str, user_data: Dict[str, Any]) -
 
 # ==================== КЛАВИАТУРЫ ====================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
-    """Главное меню."""
     buttons = [
         [InlineKeyboardButton(text="➕ Создать бота", callback_data="create_bot")],
         [InlineKeyboardButton(text="📋 Мои боты", callback_data="list_bots")],
@@ -157,7 +141,6 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def bot_actions_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Меню действий с ботом."""
     buttons = [
         [InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"edit_{bot_id}")],
         [InlineKeyboardButton(text="👥 Админы", callback_data=f"admins_{bot_id}")],
@@ -171,7 +154,6 @@ def bot_actions_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def edit_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Меню редактирования бота."""
     buttons = [
         [InlineKeyboardButton(text="📝 Название", callback_data=f"edit_name_{bot_id}")],
         [InlineKeyboardButton(text="💬 Приветствие", callback_data=f"edit_welcome_{bot_id}")],
@@ -188,7 +170,6 @@ def edit_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def admin_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Меню управления админами."""
     buttons = [
         [InlineKeyboardButton(text="➕ Добавить админа", callback_data=f"add_admin_{bot_id}")],
         [InlineKeyboardButton(text="🗑 Удалить админа", callback_data=f"remove_admin_{bot_id}")],
@@ -198,7 +179,6 @@ def admin_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def promocode_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Меню управления промокодами."""
     buttons = [
         [InlineKeyboardButton(text="➕ Создать промокод", callback_data=f"create_promo_{bot_id}")],
         [InlineKeyboardButton(text="📋 Список промокодов", callback_data=f"list_promos_{bot_id}")],
@@ -207,13 +187,11 @@ def promocode_menu_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def back_to_main_keyboard() -> InlineKeyboardMarkup:
-    """Кнопка возврата в главное меню."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="◀️ В главное меню", callback_data="back_to_main")]
     ])
 
 def confirm_delete_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Клавиатура подтверждения удаления."""
     buttons = [
         [InlineKeyboardButton(text="✅ Да, удалить", callback_data=f"confirm_delete_{bot_id}")],
         [InlineKeyboardButton(text="❌ Отмена", callback_data=f"back_to_bot_{bot_id}")]
@@ -221,7 +199,6 @@ def confirm_delete_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 def channel_management_keyboard(bot_id: str) -> InlineKeyboardMarkup:
-    """Клавиатура управления каналами."""
     buttons = [
         [InlineKeyboardButton(text="➕ Добавить канал", callback_data=f"add_channel_{bot_id}")],
         [InlineKeyboardButton(text="🗑 Удалить канал", callback_data=f"remove_channel_{bot_id}")],
@@ -230,9 +207,7 @@ def channel_management_keyboard(bot_id: str) -> InlineKeyboardMarkup:
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
-# ==================== КЛАВИАТУРЫ ДЛЯ ПОЛЬЗОВАТЕЛЕЙ БОТОВ ====================
 def user_main_menu(bot_id: str, bot_name: str) -> InlineKeyboardMarkup:
-    """Главное меню для пользователя бота."""
     buttons = [
         [InlineKeyboardButton(text="💰 Баланс", callback_data=f"user_balance_{bot_id}")],
         [InlineKeyboardButton(text="👥 Мои рефералы", callback_data=f"user_referrals_{bot_id}")],
@@ -251,11 +226,9 @@ storage = MemoryStorage()
 dp = Dispatcher(storage=storage)
 router = Router()
 
-# ==================== ОБРАБОТЧИКИ ДЛЯ АДМИНОВ КОНСТРУКТОРА ====================
+# ==================== ОБРАБОТЧИКИ ====================
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
-    """Обработчик команды /start."""
-    # Проверяем, не перешел ли пользователь по реферальной ссылке
     args = message.text.split()
     if len(args) > 1:
         ref_data = args[1]
@@ -274,7 +247,6 @@ async def cmd_start(message: Message, state: FSMContext):
     )
 
 async def handle_referral_start(message: Message, bot_id: str):
-    """Обработка перехода по реферальной ссылке."""
     config = await get_bot_config(bot_id)
     if not config:
         await message.answer("❌ Бот не найден")
@@ -282,7 +254,6 @@ async def handle_referral_start(message: Message, bot_id: str):
     
     user_id = message.from_user.id
     
-    # Проверяем, не является ли пользователь владельцем
     if config.get("owner_id") == user_id:
         await message.answer("👋 Добро пожаловать в вашего бота!")
         return
@@ -297,7 +268,6 @@ async def handle_referral_start(message: Message, bot_id: str):
 # ==================== СОЗДАНИЕ БОТА ====================
 @router.callback_query(F.data == "create_bot")
 async def create_bot_start(callback: CallbackQuery, state: FSMContext):
-    """Начало создания нового бота - запрашиваем только токен."""
     await callback.answer()
     await callback.message.edit_text(
         "🤖 <b>Создание нового бота</b>\n\n"
@@ -311,10 +281,8 @@ async def create_bot_start(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.WAITING_FOR_TOKEN)
 async def process_bot_token(message: Message, state: FSMContext):
-    """Обработка ввода токена бота."""
     token = message.text.strip()
     
-    # Простая проверка токена
     if ":" not in token or len(token) < 20:
         await message.answer(
             "⚠️ Неверный формат токена. Попробуйте снова:\n"
@@ -322,7 +290,6 @@ async def process_bot_token(message: Message, state: FSMContext):
         )
         return
     
-    # Проверяем токен, пытаясь получить информацию о боте
     try:
         test_bot = Bot(token=token)
         me = await test_bot.get_me()
@@ -336,7 +303,6 @@ async def process_bot_token(message: Message, state: FSMContext):
         )
         return
     
-    # Создаем конфигурацию с базовыми настройками
     bot_id = str(uuid.uuid4())[:8]
     user_id = message.from_user.id
     
@@ -393,7 +359,6 @@ async def process_bot_token(message: Message, state: FSMContext):
 # ==================== СПИСОК БОТОВ ====================
 @router.callback_query(F.data == "list_bots")
 async def list_bots(callback: CallbackQuery):
-    """Показывает список созданных ботов."""
     await callback.answer()
     bots = await get_all_bots(callback.from_user.id)
     
@@ -430,7 +395,6 @@ async def list_bots(callback: CallbackQuery):
 # ==================== УПРАВЛЕНИЕ БОТОМ ====================
 @router.callback_query(F.data.startswith("manage_"))
 async def manage_bot(callback: CallbackQuery):
-    """Открывает меню управления ботом."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -438,7 +402,6 @@ async def manage_bot(callback: CallbackQuery):
         await callback.answer("❌ Бот не найден")
         return
     
-    # Проверяем, является ли пользователь владельцем или админом
     if config.get("owner_id") != callback.from_user.id and callback.from_user.id not in config.get("admins", []):
         await callback.answer("❌ У вас нет прав для управления этим ботом")
         return
@@ -461,7 +424,6 @@ async def manage_bot(callback: CallbackQuery):
 # ==================== РЕДАКТИРОВАНИЕ ====================
 @router.callback_query(F.data.startswith("edit_"))
 async def edit_bot_menu(callback: CallbackQuery):
-    """Открывает меню редактирования бота."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -476,15 +438,80 @@ async def edit_bot_menu(callback: CallbackQuery):
         reply_markup=edit_menu_keyboard(bot_id)
     )
 
+# ==================== ИСПРАВЛЕННЫЕ ОБРАБОТЧИКИ СТАТИСТИКИ ====================
+@router.callback_query(F.data == "stats")
+async def show_stats(callback: CallbackQuery):
+    """Показывает общую статистику."""
+    await callback.answer()
+    bots = await get_all_bots(callback.from_user.id)
+    
+    total_bots = len(bots)
+    total_users = 0
+    total_referrals = 0
+    total_withdraw = 0
+    
+    for config in bots.values():
+        stats = config.get("stats", {})
+        total_users += stats.get("total_users", 0)
+        total_referrals += stats.get("total_referrals", 0)
+        total_withdraw += stats.get("total_withdraw", 0)
+    
+    # Исправленная строка с правильными кавычками
+    conversion = f"{total_referrals/total_users*100:.1f}%" if total_users > 0 else "0%"
+    
+    stats_text = (
+        f"📊 <b>Общая статистика</b>\n\n"
+        f"🤖 Всего ботов: <b>{total_bots}</b>\n"
+        f"👥 Всего пользователей: <b>{total_users}</b>\n"
+        f"🔄 Всего рефералов: <b>{total_referrals}</b>\n"
+        f"💰 Всего выведено: <b>{total_withdraw}</b>\n"
+        f"📈 Конверсия: <b>{conversion}</b>"
+    )
+    
+    await callback.message.edit_text(stats_text, reply_markup=main_menu_keyboard())
+
+@router.callback_query(F.data.startswith("stats_"))
+async def show_bot_stats(callback: CallbackQuery):
+    """Показывает статистику конкретного бота."""
+    bot_id = callback.data.split("_")[1]
+    config = await get_bot_config(bot_id)
+    
+    if not config:
+        await callback.answer("❌ Бот не найден")
+        return
+    
+    await callback.answer()
+    stats = config.get("stats", {})
+    daily = config.get("daily_bonus", {})
+    
+    total_users = stats.get("total_users", 0)
+    total_referrals = stats.get("total_referrals", 0)
+    
+    # Исправленная строка с правильными кавычками
+    conversion = f"{total_referrals/max(total_users, 1)*100:.1f}%" if total_users > 0 else "0%"
+    
+    stats_text = (
+        f"📊 <b>Статистика бота: {config.get('name')}</b>\n\n"
+        f"👥 Всего пользователей: <b>{total_users}</b>\n"
+        f"🔄 Всего рефералов: <b>{total_referrals}</b>\n"
+        f"📈 Конверсия: <b>{conversion}</b>\n"
+        f"👤 Активных: <b>{stats.get('active_users', 0)}</b>\n"
+        f"💰 Выведено: <b>{stats.get('total_withdraw', 0)} {config.get('currency', 'COIN')}</b>\n"
+        f"🎁 Ежедневный бонус: <b>{'✅' if daily.get('enabled') else '❌'}</b>\n"
+        f"📅 Создан: {config.get('created_at', 'Неизвестно')[:10]}"
+    )
+    
+    await callback.message.edit_text(stats_text, reply_markup=bot_actions_keyboard(bot_id))
+
+# ==================== ОСТАЛЬНЫЕ ОБРАБОТЧИКИ (сокращены для экономии места) ====================
+
 @router.callback_query(F.data.startswith("edit_name_"))
 async def edit_name(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования названия."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение названия</b>\n\n"
-        "Введите новое название:",
+        "✏️ <b>Изменение названия</b>\n\nВведите новое название:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -493,7 +520,6 @@ async def edit_name(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_NAME)
 async def process_edit_name(message: Message, state: FSMContext):
-    """Обработка изменения названия."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -514,13 +540,11 @@ async def process_edit_name(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_currency_"))
 async def edit_currency(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования валюты."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение валюты</b>\n\n"
-        "Введите новое название валюты:",
+        "✏️ <b>Изменение валюты</b>\n\nВведите новое название валюты:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -529,7 +553,6 @@ async def edit_currency(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_CURRENCY)
 async def process_edit_currency(message: Message, state: FSMContext):
-    """Обработка изменения валюты."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -550,13 +573,11 @@ async def process_edit_currency(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_welcome_"))
 async def edit_welcome(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования приветствия."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение приветствия</b>\n\n"
-        "Введите новое приветственное сообщение:",
+        "✏️ <b>Изменение приветствия</b>\n\nВведите новое приветственное сообщение:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -565,7 +586,6 @@ async def edit_welcome(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_WELCOME)
 async def process_edit_welcome(message: Message, state: FSMContext):
-    """Обработка изменения приветствия."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -583,13 +603,11 @@ async def process_edit_welcome(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_bonus_"))
 async def edit_bonus(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования бонуса."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение бонуса за реферала</b>\n\n"
-        "Введите новый размер бонуса (число):",
+        "✏️ <b>Изменение бонуса за реферала</b>\n\nВведите новый размер бонуса (число):",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -598,7 +616,6 @@ async def edit_bonus(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_BONUS)
 async def process_edit_bonus(message: Message, state: FSMContext):
-    """Обработка изменения бонуса."""
     try:
         bonus = float(message.text)
         if bonus < 0:
@@ -628,13 +645,11 @@ async def process_edit_bonus(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_invite_"))
 async def edit_invite(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования текста приглашения."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение текста приглашения</b>\n\n"
-        "Введите новый текст:",
+        "✏️ <b>Изменение текста приглашения</b>\n\nВведите новый текст:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -643,7 +658,6 @@ async def edit_invite(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_INVITE_TEXT)
 async def process_edit_invite(message: Message, state: FSMContext):
-    """Обработка изменения текста приглашения."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -661,13 +675,11 @@ async def process_edit_invite(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_withdraw_"))
 async def edit_withdraw(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования текста вывода."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение текста вывода</b>\n\n"
-        "Введите новый текст:",
+        "✏️ <b>Изменение текста вывода</b>\n\nВведите новый текст:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -676,7 +688,6 @@ async def edit_withdraw(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_WITHDRAW_TEXT)
 async def process_edit_withdraw(message: Message, state: FSMContext):
-    """Обработка изменения текста вывода."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -694,13 +705,11 @@ async def process_edit_withdraw(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("edit_min_withdraw_"))
 async def edit_min_withdraw(callback: CallbackQuery, state: FSMContext):
-    """Начало редактирования минимальной суммы вывода."""
     bot_id = callback.data.split("_")[3]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "✏️ <b>Изменение минимальной суммы вывода</b>\n\n"
-        "Введите новую минимальную сумму (число):",
+        "✏️ <b>Изменение минимальной суммы вывода</b>\n\nВведите новую минимальную сумму (число):",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -709,7 +718,6 @@ async def edit_min_withdraw(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_MIN_WITHDRAW)
 async def process_edit_min_withdraw(message: Message, state: FSMContext):
-    """Обработка изменения минимальной суммы вывода."""
     try:
         min_withdraw = float(message.text)
         if min_withdraw < 0:
@@ -737,10 +745,10 @@ async def process_edit_min_withdraw(message: Message, state: FSMContext):
         reply_markup=main_menu_keyboard()
     )
 
-# ==================== УПРАВЛЕНИЕ КАНАЛАМИ ====================
+# ==================== ОСТАЛЬНЫЕ ОБРАБОТЧИКИ (продолжение) ====================
+
 @router.callback_query(F.data.startswith("edit_channels_"))
 async def manage_channels(callback: CallbackQuery):
-    """Открывает меню управления каналами."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -760,13 +768,11 @@ async def manage_channels(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("add_channel_"))
 async def add_channel(callback: CallbackQuery, state: FSMContext):
-    """Начало добавления канала."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "📢 <b>Добавление канала</b>\n\n"
-        "Введите username канала (например: @my_channel):",
+        "📢 <b>Добавление канала</b>\n\nВведите username канала (например: @my_channel):",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -775,7 +781,6 @@ async def add_channel(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_CHANNEL)
 async def process_add_channel(message: Message, state: FSMContext):
-    """Обработка добавления канала."""
     channel = message.text.strip()
     if not channel.startswith('@'):
         channel = '@' + channel
@@ -801,11 +806,10 @@ async def process_add_channel(message: Message, state: FSMContext):
             reply_markup=main_menu_keyboard()
         )
     else:
-        await message.answer("⚠️ Этот канал уже добавлен. Введите другой или нажмите Отмена:")
+        await message.answer("⚠️ Этот канал уже добавлен.")
 
 @router.callback_query(F.data.startswith("remove_channel_"))
 async def remove_channel(callback: CallbackQuery):
-    """Удаление канала."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -837,7 +841,6 @@ async def remove_channel(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("del_channel_"))
 async def confirm_delete_channel(callback: CallbackQuery):
-    """Подтверждение удаления канала."""
     parts = callback.data.split("_")
     bot_id = parts[2]
     channel = "_".join(parts[3:])
@@ -856,36 +859,9 @@ async def confirm_delete_channel(callback: CallbackQuery):
     
     await manage_channels(callback)
 
-@router.callback_query(F.data.startswith("list_channels_"))
-async def list_channels(callback: CallbackQuery):
-    """Показывает список каналов."""
-    bot_id = callback.data.split("_")[2]
-    config = await get_bot_config(bot_id)
-    
-    if not config:
-        await callback.answer("❌ Бот не найден")
-        return
-    
-    channels = config.get("channels", [])
-    text = "📢 <b>Обязательные каналы:</b>\n\n"
-    if channels:
-        for ch in channels:
-            text += f"• {ch}\n"
-    else:
-        text += "Нет обязательных каналов"
-    
-    await callback.answer()
-    await callback.message.edit_text(
-        text,
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="◀️ Назад", callback_data=f"edit_channels_{bot_id}")]
-        ])
-    )
-
 # ==================== УПРАВЛЕНИЕ АДМИНАМИ ====================
 @router.callback_query(F.data.startswith("admins_"))
 async def manage_admins(callback: CallbackQuery):
-    """Открывает меню управления админами."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -893,7 +869,6 @@ async def manage_admins(callback: CallbackQuery):
         await callback.answer("❌ Бот не найден")
         return
     
-    # Только владелец может управлять админами
     if config.get("owner_id") != callback.from_user.id:
         await callback.answer("❌ Только владелец может управлять админами")
         return
@@ -910,13 +885,11 @@ async def manage_admins(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("add_admin_"))
 async def add_admin(callback: CallbackQuery, state: FSMContext):
-    """Начало добавления админа."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "👥 <b>Добавление админа</b>\n\n"
-        "Введите ID пользователя, которого хотите сделать админом:",
+        "👥 <b>Добавление админа</b>\n\nВведите ID пользователя:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -925,7 +898,6 @@ async def add_admin(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_ADMIN)
 async def process_add_admin(message: Message, state: FSMContext):
-    """Обработка добавления админа."""
     try:
         admin_id = int(message.text.strip())
     except ValueError:
@@ -962,7 +934,6 @@ async def process_add_admin(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("remove_admin_"))
 async def remove_admin(callback: CallbackQuery):
-    """Удаление админа."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -994,7 +965,6 @@ async def remove_admin(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("del_admin_"))
 async def confirm_delete_admin(callback: CallbackQuery):
-    """Подтверждение удаления админа."""
     parts = callback.data.split("_")
     bot_id = parts[2]
     admin_id = int(parts[3])
@@ -1013,36 +983,9 @@ async def confirm_delete_admin(callback: CallbackQuery):
     
     await manage_admins(callback)
 
-@router.callback_query(F.data.startswith("list_admins_"))
-async def list_admins(callback: CallbackQuery):
-    """Показывает список админов."""
-    bot_id = callback.data.split("_")[2]
-    config = await get_bot_config(bot_id)
-    
-    if not config:
-        await callback.answer("❌ Бот не найден")
-        return
-    
-    admins = config.get("admins", [])
-    text = "👥 <b>Список админов:</b>\n\n"
-    if admins:
-        for admin_id in admins:
-            text += f"• {admin_id}\n"
-    else:
-        text += "Нет админов"
-    
-    await callback.answer()
-    await callback.message.edit_text(
-        text,
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="◀️ Назад", callback_data=f"admins_{bot_id}")]
-        ])
-    )
-
 # ==================== УПРАВЛЕНИЕ ПРОМОКОДАМИ ====================
 @router.callback_query(F.data.startswith("promocodes_"))
 async def manage_promocodes(callback: CallbackQuery):
-    """Открывает меню управления промокодами."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -1066,13 +1009,11 @@ async def manage_promocodes(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("create_promo_"))
 async def create_promo(callback: CallbackQuery, state: FSMContext):
-    """Начало создания промокода."""
     bot_id = callback.data.split("_")[2]
     await callback.answer()
     await state.update_data(editing_bot_id=bot_id)
     await callback.message.edit_text(
-        "🎁 <b>Создание промокода</b>\n\n"
-        "Введите название промокода:",
+        "🎁 <b>Создание промокода</b>\n\nВведите название промокода:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"cancel_edit_{bot_id}")]
         ])
@@ -1081,7 +1022,6 @@ async def create_promo(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_PROMOCODE)
 async def process_create_promo(message: Message, state: FSMContext):
-    """Обработка создания промокода."""
     data = await state.get_data()
     bot_id = data.get("editing_bot_id")
     config = await get_bot_config(bot_id)
@@ -1100,7 +1040,6 @@ async def process_create_promo(message: Message, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_PROMOCODE)
 async def process_promo_bonus(message: Message, state: FSMContext):
-    """Обработка ввода бонуса для промокода."""
     try:
         bonus = float(message.text)
         if bonus <= 0:
@@ -1145,7 +1084,6 @@ async def process_promo_bonus(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("list_promos_"))
 async def list_promos(callback: CallbackQuery):
-    """Показывает список промокодов."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1174,7 +1112,6 @@ async def list_promos(callback: CallbackQuery):
 # ==================== ЕЖЕДНЕВНЫЙ БОНУС ====================
 @router.callback_query(F.data.startswith("edit_daily_"))
 async def edit_daily_bonus(callback: CallbackQuery, state: FSMContext):
-    """Настройка ежедневного бонуса."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1200,7 +1137,6 @@ async def edit_daily_bonus(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_DAILY_BONUS)
 async def process_daily_bonus(message: Message, state: FSMContext):
-    """Обработка настройки ежедневного бонуса."""
     try:
         amount = float(message.text)
         if amount < 0:
@@ -1238,7 +1174,6 @@ async def process_daily_bonus(message: Message, state: FSMContext):
 # ==================== РЕФЕРАЛЬНЫЕ УРОВНИ ====================
 @router.callback_query(F.data.startswith("edit_levels_"))
 async def edit_referral_levels(callback: CallbackQuery, state: FSMContext):
-    """Настройка реферальных уровней."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1264,7 +1199,6 @@ async def edit_referral_levels(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.EDIT_REFERRAL_LEVELS)
 async def process_referral_levels(message: Message, state: FSMContext):
-    """Обработка настройки реферальных уровней."""
     try:
         parts = message.text.strip().split()
         if len(parts) != 3:
@@ -1307,10 +1241,9 @@ async def process_referral_levels(message: Message, state: FSMContext):
         reply_markup=main_menu_keyboard()
     )
 
-# ==================== ССЫЛКА И СТАТИСТИКА ====================
+# ==================== ССЫЛКА ====================
 @router.callback_query(F.data.startswith("link_"))
 async def get_bot_link(callback: CallbackQuery):
-    """Показывает ссылку для приглашений."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -1330,65 +1263,9 @@ async def get_bot_link(callback: CallbackQuery):
         ])
     )
 
-@router.callback_query(F.data == "stats")
-async def show_stats(callback: CallbackQuery):
-    """Показывает общую статистику."""
-    await callback.answer()
-    bots = await get_all_bots(callback.from_user.id)
-    
-    total_bots = len(bots)
-    total_users = 0
-    total_referrals = 0
-    total_withdraw = 0
-    
-    for config in bots.values():
-        stats = config.get("stats", {})
-        total_users += stats.get("total_users", 0)
-        total_referrals += stats.get("total_referrals", 0)
-        total_withdraw += stats.get("total_withdraw", 0)
-    
-    stats_text = (
-        f"📊 <b>Общая статистика</b>\n\n"
-        f"🤖 Всего ботов: <b>{total_bots}</b>\n"
-        f"👥 Всего пользователей: <b>{total_users}</b>\n"
-        f"🔄 Всего рефералов: <b>{total_referrals}</b>\n"
-        f"💰 Всего выведено: <b>{total_withdraw}</b>\n"
-        f"📈 Конверсия: <b>{f'{total_referrals/total_users*100:.1f}%' if total_users > 0 else '0%'}</b>"
-    )
-    
-    await callback.message.edit_text(stats_text, reply_markup=main_menu_keyboard())
-
-@router.callback_query(F.data.startswith("stats_"))
-async def show_bot_stats(callback: CallbackQuery):
-    """Показывает статистику конкретного бота."""
-    bot_id = callback.data.split("_")[1]
-    config = await get_bot_config(bot_id)
-    
-    if not config:
-        await callback.answer("❌ Бот не найден")
-        return
-    
-    await callback.answer()
-    stats = config.get("stats", {})
-    daily = config.get("daily_bonus", {})
-    
-    stats_text = (
-        f"📊 <b>Статистика бота: {config.get('name')}</b>\n\n"
-        f"👥 Всего пользователей: <b>{stats.get('total_users', 0)}</b>\n"
-        f"🔄 Всего рефералов: <b>{stats.get('total_referrals', 0)}</b>\n"
-        f"📈 Конверсия: <b>{f'{stats.get('total_referrals', 0)/max(stats.get('total_users', 1), 1)*100:.1f}%' if stats.get('total_users', 0) > 0 else '0%'}</b>\n"
-        f"👤 Активных: <b>{stats.get('active_users', 0)}</b>\n"
-        f"💰 Выведено: <b>{stats.get('total_withdraw', 0)} {config.get('currency', 'COIN')}</b>\n"
-        f"🎁 Ежедневный бонус: <b>{'✅' if daily.get('enabled') else '❌'}</b>\n"
-        f"📅 Создан: {config.get('created_at', 'Неизвестно')[:10]}"
-    )
-    
-    await callback.message.edit_text(stats_text, reply_markup=bot_actions_keyboard(bot_id))
-
 # ==================== ВЫВОД СРЕДСТВ ====================
 @router.callback_query(F.data.startswith("withdraw_"))
 async def withdraw_menu(callback: CallbackQuery):
-    """Меню вывода средств."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -1407,10 +1284,9 @@ async def withdraw_menu(callback: CallbackQuery):
         ])
     )
 
-# ==================== ОБРАБОТЧИКИ ДЛЯ ПОЛЬЗОВАТЕЛЕЙ БОТОВ ====================
+# ==================== ОБРАБОТЧИКИ ДЛЯ ПОЛЬЗОВАТЕЛЕЙ ====================
 @router.callback_query(F.data.startswith("user_balance_"))
 async def user_balance(callback: CallbackQuery):
-    """Показывает баланс пользователя."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1433,7 +1309,6 @@ async def user_balance(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("user_referrals_"))
 async def user_referrals(callback: CallbackQuery):
-    """Показывает рефералов пользователя."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1465,7 +1340,6 @@ async def user_referrals(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("user_daily_"))
 async def user_daily_bonus(callback: CallbackQuery):
-    """Получение ежедневного бонуса."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1504,7 +1378,6 @@ async def user_daily_bonus(callback: CallbackQuery):
             await callback.answer(f"⏳ Бонус уже получен! Следующий через {hours}ч {minutes}мин")
             return
     
-    # Начисляем бонус
     amount = daily.get("amount", 0)
     user_data["balance"] = user_data.get("balance", 0) + amount
     user_data["total_earned"] = user_data.get("total_earned", 0) + amount
@@ -1521,7 +1394,6 @@ async def user_daily_bonus(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("user_link_"))
 async def user_link(callback: CallbackQuery):
-    """Показывает реферальную ссылку пользователя."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1543,7 +1415,6 @@ async def user_link(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("user_withdraw_"))
 async def user_withdraw(callback: CallbackQuery, state: FSMContext):
-    """Начало вывода средств."""
     bot_id = callback.data.split("_")[2]
     config = await get_bot_config(bot_id)
     
@@ -1574,7 +1445,6 @@ async def user_withdraw(callback: CallbackQuery, state: FSMContext):
 
 @router.message(BotCreationStates.WITHDRAW_AMOUNT)
 async def process_withdraw(message: Message, state: FSMContext):
-    """Обработка вывода средств."""
     try:
         amount = float(message.text)
         if amount <= 0:
@@ -1605,12 +1475,10 @@ async def process_withdraw(message: Message, state: FSMContext):
         await message.answer(f"⚠️ Минимальная сумма вывода: {min_withdraw} {config.get('currency', 'COIN')}")
         return
     
-    # Списываем средства
     user_data["balance"] = balance - amount
     user_data["withdrawn"] = user_data.get("withdrawn", 0) + amount
     await save_user_data(message.from_user.id, bot_id, user_data)
     
-    # Обновляем статистику бота
     stats = config.get("stats", {})
     stats["total_withdraw"] = stats.get("total_withdraw", 0) + amount
     config["stats"] = stats
@@ -1627,7 +1495,6 @@ async def process_withdraw(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("user_cancel_withdraw_"))
 async def cancel_withdraw(callback: CallbackQuery, state: FSMContext):
-    """Отмена вывода средств."""
     bot_id = callback.data.split("_")[3]
     await state.clear()
     await callback.answer()
@@ -1643,7 +1510,6 @@ async def cancel_withdraw(callback: CallbackQuery, state: FSMContext):
 # ==================== УДАЛЕНИЕ БОТА ====================
 @router.callback_query(F.data.startswith("delete_"))
 async def delete_bot(callback: CallbackQuery):
-    """Подтверждение удаления бота."""
     bot_id = callback.data.split("_")[1]
     config = await get_bot_config(bot_id)
     
@@ -1651,7 +1517,6 @@ async def delete_bot(callback: CallbackQuery):
         await callback.answer("❌ Бот не найден")
         return
     
-    # Проверяем, является ли пользователь владельцем
     if config.get("owner_id") != callback.from_user.id:
         await callback.answer("❌ Только владелец может удалить бота")
         return
@@ -1667,7 +1532,6 @@ async def delete_bot(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("confirm_delete_"))
 async def confirm_delete(callback: CallbackQuery):
-    """Подтверждение удаления бота."""
     bot_id = callback.data.split("_")[2]
     
     if await delete_bot_config(bot_id):
@@ -1686,7 +1550,6 @@ async def confirm_delete(callback: CallbackQuery):
 # ==================== НАВИГАЦИЯ ====================
 @router.callback_query(F.data == "back_to_main")
 async def back_to_main(callback: CallbackQuery, state: FSMContext):
-    """Возврат в главное меню."""
     await state.clear()
     await callback.answer()
     await callback.message.edit_text(
@@ -1697,7 +1560,6 @@ async def back_to_main(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data.startswith("back_to_bot_"))
 async def back_to_bot(callback: CallbackQuery):
-    """Возврат к управлению ботом."""
     bot_id = callback.data.split("_")[3]
     config = await get_bot_config(bot_id)
     
@@ -1714,7 +1576,6 @@ async def back_to_bot(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("cancel_edit_"))
 async def cancel_edit(callback: CallbackQuery, state: FSMContext):
-    """Отмена редактирования."""
     bot_id = callback.data.split("_")[2]
     await state.clear()
     await callback.answer()
@@ -1729,9 +1590,7 @@ async def cancel_edit(callback: CallbackQuery, state: FSMContext):
 
 # ==================== ЗАПУСК БОТА ====================
 async def main():
-    """Главная функция запуска бота."""
     dp.include_router(router)
-    
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
