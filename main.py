@@ -3,7 +3,6 @@ import json
 import os
 import uuid
 import logging
-import random
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
 
@@ -18,8 +17,8 @@ from aiogram.client.default import DefaultBotProperties
 
 # ==================== КОНФИГУРАЦИЯ ====================
 BOT_TOKEN = "8291681453:AAGhMmk5C-D-aWdVGuKsWl0wiStLIr0xIjU"  # Замените на реальный токен
-BOTS_DB_FILE = "bots_data.json"  # База данных ботов (конфигурации)
-USERS_DB_FILE = "users_data.json"  # База данных пользователей реферальных ботов
+BOTS_DB_FILE = "bots_data.json"
+USERS_DB_FILE = "users_data.json"
 
 # ==================== НАСТРОЙКА ЛОГИРОВАНИЯ ====================
 logging.basicConfig(
@@ -32,13 +31,7 @@ logger = logging.getLogger(__name__)
 class BotCreationStates(StatesGroup):
     """Состояния для создания и редактирования бота."""
     # Создание бота
-    WAITING_FOR_NAME = State()
-    WAITING_FOR_WELCOME = State()
-    WAITING_FOR_CURRENCY = State()
-    WAITING_FOR_BONUS = State()
-    WAITING_FOR_INVITE_TEXT = State()
-    WAITING_FOR_WITHDRAW_TEXT = State()
-    WAITING_FOR_CHANNEL = State()
+    WAITING_FOR_TOKEN = State()
     
     # Редактирование
     EDIT_SELECT = State()
@@ -130,10 +123,7 @@ async def save_users_db(data: Dict[str, Any]) -> None:
         logger.error(f"Ошибка сохранения базы пользователей: {e}")
 
 async def get_user_data(user_id: int, bot_id: str = None) -> Dict[str, Any]:
-    """
-    Возвращает данные пользователя.
-    Если указан bot_id, возвращает данные для конкретного бота.
-    """
+    """Возвращает данные пользователя."""
     data = await load_users_db()
     user_key = str(user_id)
     
@@ -156,110 +146,12 @@ async def save_user_data(user_id: int, bot_id: str, user_data: Dict[str, Any]) -
     data["users"][user_key][bot_id] = user_data
     await save_users_db(data)
 
-async def update_user_balance(user_id: int, bot_id: str, amount: float) -> float:
-    """Обновляет баланс пользователя и возвращает новый баланс."""
-    user_data = await get_user_data(user_id, bot_id)
-    
-    if not user_data:
-        user_data = {
-            "balance": 0,
-            "referrals": [],
-            "total_earned": 0,
-            "withdrawn": 0,
-            "daily_bonus_claimed": None,
-            "promocodes_used": [],
-            "join_date": datetime.now().isoformat()
-        }
-    
-    user_data["balance"] = user_data.get("balance", 0) + amount
-    user_data["total_earned"] = user_data.get("total_earned", 0) + amount
-    
-    await save_user_data(user_id, bot_id, user_data)
-    return user_data["balance"]
-
-async def add_referral(user_id: int, bot_id: str, referrer_id: int) -> bool:
-    """Добавляет реферала и начисляет бонус."""
-    # Проверяем, не является ли пользователь уже рефералом
-    referrer_data = await get_user_data(referrer_id, bot_id)
-    if not referrer_data:
-        referrer_data = {
-            "balance": 0,
-            "referrals": [],
-            "total_earned": 0,
-            "withdrawn": 0,
-            "daily_bonus_claimed": None,
-            "promocodes_used": [],
-            "join_date": datetime.now().isoformat()
-        }
-    
-    if user_id in referrer_data.get("referrals", []):
-        return False
-    
-    # Добавляем реферала
-    referrals = referrer_data.get("referrals", [])
-    referrals.append(user_id)
-    referrer_data["referrals"] = referrals
-    
-    # Начисляем бонус
-    config = await get_bot_config(bot_id)
-    if not config:
-        return False
-    
-    bonus = config.get("referral_bonus", 10)
-    referrer_data["balance"] = referrer_data.get("balance", 0) + bonus
-    referrer_data["total_earned"] = referrer_data.get("total_earned", 0) + bonus
-    
-    # Обновляем статистику бота
-    stats = config.get("stats", {})
-    stats["total_referrals"] = stats.get("total_referrals", 0) + 1
-    config["stats"] = stats
-    await save_bot_config(bot_id, config)
-    
-    await save_user_data(referrer_id, bot_id, referrer_data)
-    
-    # Сохраняем данные нового пользователя
-    user_data = {
-        "balance": 0,
-        "referrals": [],
-        "total_earned": 0,
-        "withdrawn": 0,
-        "daily_bonus_claimed": None,
-        "promocodes_used": [],
-        "join_date": datetime.now().isoformat(),
-        "referrer": referrer_id
-    }
-    await save_user_data(user_id, bot_id, user_data)
-    
-    return True
-
-async def get_referral_stats(user_id: int, bot_id: str) -> Dict[str, Any]:
-    """Возвращает статистику рефералов пользователя."""
-    user_data = await get_user_data(user_id, bot_id)
-    referrals = user_data.get("referrals", [])
-    
-    # Получаем данные о рефералах
-    referral_data = []
-    for ref_id in referrals:
-        ref_data = await get_user_data(ref_id, bot_id)
-        if ref_data:
-            referral_data.append({
-                "user_id": ref_id,
-                "join_date": ref_data.get("join_date", "Неизвестно"),
-                "total_earned": ref_data.get("total_earned", 0)
-            })
-    
-    return {
-        "total": len(referrals),
-        "details": referral_data
-    }
-
 # ==================== КЛАВИАТУРЫ ====================
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     """Главное меню."""
     buttons = [
         [InlineKeyboardButton(text="➕ Создать бота", callback_data="create_bot")],
         [InlineKeyboardButton(text="📋 Мои боты", callback_data="list_bots")],
-        [InlineKeyboardButton(text="👥 Управление админами", callback_data="manage_admins")],
         [InlineKeyboardButton(text="📊 Статистика", callback_data="stats")]
     ]
     return InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -395,165 +287,71 @@ async def handle_referral_start(message: Message, bot_id: str):
         await message.answer("👋 Добро пожаловать в вашего бота!")
         return
     
-    # Проверяем, не зарегистрирован ли уже пользователь
-    user_data = await get_user_data(user_id, bot_id)
-    if not user_data:
-        # Начисляем бонус рефереру
-        referrer_id = int(bot_id.split("_")[-1])  # В реальном боте нужно хранить реферера в ссылке
-        # Для простоты используем первый реферал
-        # В реальном проекте нужно передавать ID реферера в ссылке
-        
-        # Проверяем обязательные каналы
-        channels = config.get("channels", [])
-        if channels:
-            # Здесь должна быть проверка подписки на каналы
-            # Для демонстрации пропускаем
-            pass
-    
     await message.answer(
-        f"👋 <b>Добро пожаловать в {config.get('name')}!</b>\n\n"
+        f"👋 <b>Добро пожаловать в {config.get('name', 'бота')}!</b>\n\n"
         f"{config.get('welcome_text', 'Приветствуем вас!')}\n\n"
-        f"💰 Ваш баланс: 0 {config.get('currency', 'COIN')}\n"
         "Используйте меню для навигации:",
-        reply_markup=user_main_menu(bot_id, config.get('name'))
+        reply_markup=user_main_menu(bot_id, config.get('name', 'Бот'))
     )
 
 # ==================== СОЗДАНИЕ БОТА ====================
 @router.callback_query(F.data == "create_bot")
 async def create_bot_start(callback: CallbackQuery, state: FSMContext):
-    """Начало создания нового бота."""
+    """Начало создания нового бота - запрашиваем только токен."""
     await callback.answer()
     await callback.message.edit_text(
-        "🏗 <b>Создание нового реферального бота</b>\n\n"
-        "Введите <b>название</b> для вашего бота:",
+        "🤖 <b>Создание нового бота</b>\n\n"
+        "Введите <b>токен</b> вашего бота.\n"
+        "Токен можно получить у @BotFather\n\n"
+        "Пример: <code>1234567890:ABCdefGHIjklMNOpqrsTUVwxyz</code>\n\n"
+        "Остальные настройки вы сможете изменить позже в меню редактирования.",
         reply_markup=back_to_main_keyboard()
     )
-    await state.set_state(BotCreationStates.WAITING_FOR_NAME)
+    await state.set_state(BotCreationStates.WAITING_FOR_TOKEN)
 
-@router.message(BotCreationStates.WAITING_FOR_NAME)
-async def process_bot_name(message: Message, state: FSMContext):
-    """Обработка ввода названия бота."""
-    if len(message.text) > 50:
-        await message.answer("⚠️ Название не может быть длиннее 50 символов. Попробуйте снова:")
-        return
+@router.message(BotCreationStates.WAITING_FOR_TOKEN)
+async def process_bot_token(message: Message, state: FSMContext):
+    """Обработка ввода токена бота."""
+    token = message.text.strip()
     
-    await state.update_data(bot_name=message.text.strip())
-    await message.answer(
-        f"✅ Отлично! Бот будет называться <b>{message.text.strip()}</b>\n\n"
-        "Теперь введите <b>приветственное сообщение</b>:"
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_WELCOME)
-
-@router.message(BotCreationStates.WAITING_FOR_WELCOME)
-async def process_welcome_text(message: Message, state: FSMContext):
-    """Обработка ввода приветствия."""
-    await state.update_data(welcome_text=message.text)
-    await message.answer(
-        "💬 Приветствие сохранено!\n\n"
-        "Введите <b>название валюты</b> (например: MON, COIN, RUB):"
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_CURRENCY)
-
-@router.message(BotCreationStates.WAITING_FOR_CURRENCY)
-async def process_currency(message: Message, state: FSMContext):
-    """Обработка ввода валюты."""
-    await state.update_data(currency=message.text.strip().upper())
-    await message.answer(
-        f"🪙 Валюта: <b>{message.text.strip().upper()}</b>\n\n"
-        "Теперь укажите <b>размер бонуса за реферала</b> (число):"
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_BONUS)
-
-@router.message(BotCreationStates.WAITING_FOR_BONUS)
-async def process_bonus(message: Message, state: FSMContext):
-    """Обработка ввода бонуса."""
-    try:
-        bonus = float(message.text)
-        if bonus < 0:
-            await message.answer("⚠️ Бонус не может быть отрицательным.")
-            return
-    except ValueError:
-        await message.answer("⚠️ Пожалуйста, введите число.")
-        return
-    
-    await state.update_data(referral_bonus=bonus)
-    await message.answer(
-        f"✅ Бонус установлен: <b>{bonus}</b>\n\n"
-        "Введите <b>текст приглашения</b>:"
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_INVITE_TEXT)
-
-@router.message(BotCreationStates.WAITING_FOR_INVITE_TEXT)
-async def process_invite_text(message: Message, state: FSMContext):
-    """Обработка ввода текста приглашения."""
-    await state.update_data(invite_text=message.text)
-    await message.answer(
-        "📨 Текст приглашения сохранен!\n\n"
-        "Введите <b>текст при выводе средств</b>:"
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_WITHDRAW_TEXT)
-
-@router.message(BotCreationStates.WAITING_FOR_WITHDRAW_TEXT)
-async def process_withdraw_text(message: Message, state: FSMContext):
-    """Обработка ввода текста вывода."""
-    await state.update_data(withdraw_text=message.text)
-    await message.answer(
-        "💸 Текст вывода сохранен!\n\n"
-        "Теперь добавьте <b>обязательные каналы</b> (ОП каналы)\n"
-        "Введите username канала (например: @my_channel) или нажмите 'Пропустить':",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="⏭ Пропустить", callback_data="skip_channels")]
-        ])
-    )
-    await state.set_state(BotCreationStates.WAITING_FOR_CHANNEL)
-
-@router.callback_query(F.data == "skip_channels")
-async def skip_channels(callback: CallbackQuery, state: FSMContext):
-    """Пропуск добавления каналов."""
-    await callback.answer()
-    await state.update_data(channels=[])
-    await finish_bot_creation(callback.message, state)
-
-@router.message(BotCreationStates.WAITING_FOR_CHANNEL)
-async def process_channel(message: Message, state: FSMContext):
-    """Обработка ввода канала."""
-    channel = message.text.strip()
-    if not channel.startswith('@'):
-        channel = '@' + channel
-    
-    data = await state.get_data()
-    channels = data.get("channels", [])
-    if channel not in channels:
-        channels.append(channel)
-        await state.update_data(channels=channels)
-        
+    # Простая проверка токена
+    if ":" not in token or len(token) < 20:
         await message.answer(
-            f"✅ Канал <b>{channel}</b> добавлен!\n\n"
-            "Добавить еще канал? (введите username) или нажмите 'Готово':",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="✅ Готово", callback_data="skip_channels")]
-            ])
+            "⚠️ Неверный формат токена. Попробуйте снова:\n"
+            "Токен должен выглядеть как: <code>1234567890:ABCdefGHIjklMNOpqrsTUVwxyz</code>"
         )
-    else:
-        await message.answer("⚠️ Этот канал уже добавлен. Введите другой:")
-
-async def finish_bot_creation(message: Message, state: FSMContext):
-    """Завершение создания бота."""
-    data = await state.get_data()
+        return
     
+    # Проверяем токен, пытаясь получить информацию о боте
+    try:
+        test_bot = Bot(token=token)
+        me = await test_bot.get_me()
+        bot_username = me.username
+        bot_name = me.first_name
+        await test_bot.close()
+    except Exception as e:
+        await message.answer(
+            f"⚠️ Не удалось подключиться к боту. Проверьте токен.\n"
+            f"Ошибка: {str(e)[:100]}"
+        )
+        return
+    
+    # Создаем конфигурацию с базовыми настройками
     bot_id = str(uuid.uuid4())[:8]
     user_id = message.from_user.id
     
     config = {
         "id": bot_id,
+        "token": token,
+        "bot_username": bot_username,
         "owner_id": user_id,
-        "name": data.get("bot_name"),
-        "welcome_text": data.get("welcome_text"),
-        "currency": data.get("currency", "COIN"),
-        "referral_bonus": data.get("referral_bonus", 10),
-        "invite_text": data.get("invite_text", "Присоединяйся по ссылке!"),
-        "withdraw_text": data.get("withdraw_text", "Для вывода средств обратитесь к администратору"),
-        "channels": data.get("channels", []),
+        "name": bot_name,
+        "welcome_text": f"👋 Добро пожаловать в {bot_name}!",
+        "currency": "COIN",
+        "referral_bonus": 10,
+        "invite_text": f"Присоединяйся к {bot_name} по ссылке!",
+        "withdraw_text": "Для вывода средств обратитесь к администратору",
+        "channels": [],
         "admins": [],
         "min_withdraw": 10,
         "daily_bonus": {
@@ -579,16 +377,16 @@ async def finish_bot_creation(message: Message, state: FSMContext):
     await save_bot_config(bot_id, config)
     await state.clear()
     
-    bot_link = f"https://t.me/{bot.username}?start=ref_{bot_id}"
+    bot_link = f"https://t.me/{bot_username}?start=ref_{bot_id}"
     
     await message.answer(
         f"✅ <b>Бот успешно создан!</b>\n\n"
         f"📌 <b>ID:</b> <code>{bot_id}</code>\n"
-        f"📌 <b>Название:</b> {config['name']}\n"
-        f"🪙 <b>Валюта:</b> {config['currency']}\n"
-        f"🎁 <b>Бонус:</b> {config['referral_bonus']}\n"
+        f"🤖 <b>Имя:</b> {bot_name}\n"
+        f"🔗 <b>Username:</b> @{bot_username}\n"
         f"🔗 <b>Ссылка:</b>\n<code>{bot_link}</code>\n\n"
-        "Теперь вы можете управлять ботом через главное меню.",
+        "Теперь вы можете настроить бота через меню редактирования.\n"
+        "Нажмите 'Мои боты' чтобы управлять им.",
         reply_markup=main_menu_keyboard()
     )
 
@@ -611,6 +409,7 @@ async def list_bots(callback: CallbackQuery):
     for bot_id, config in bots.items():
         text += f"🤖 <b>{config.get('name', 'Без имени')}</b>\n"
         text += f"   ID: <code>{bot_id}</code>\n"
+        text += f"   @{config.get('bot_username', 'unknown')}\n"
         text += f"   Валюта: {config.get('currency', 'COIN')}\n"
         text += f"   Пользователей: {config.get('stats', {}).get('total_users', 0)}\n"
         text += "   ─────────────\n"
@@ -648,6 +447,7 @@ async def manage_bot(callback: CallbackQuery):
     await callback.message.edit_text(
         f"🤖 <b>Управление ботом: {config.get('name')}</b>\n\n"
         f"📌 ID: <code>{bot_id}</code>\n"
+        f"🔗 @{config.get('bot_username', 'unknown')}\n"
         f"🪙 Валюта: {config.get('currency', 'COIN')}\n"
         f"🎁 Бонус: {config.get('referral_bonus', 0)}\n"
         f"👥 Пользователей: {config.get('stats', {}).get('total_users', 0)}\n"
@@ -1001,7 +801,7 @@ async def process_add_channel(message: Message, state: FSMContext):
             reply_markup=main_menu_keyboard()
         )
     else:
-        await message.answer("⚠️ Этот канал уже добавлен.")
+        await message.answer("⚠️ Этот канал уже добавлен. Введите другой или нажмите Отмена:")
 
 @router.callback_query(F.data.startswith("remove_channel_"))
 async def remove_channel(callback: CallbackQuery):
@@ -1519,7 +1319,7 @@ async def get_bot_link(callback: CallbackQuery):
         return
     
     await callback.answer()
-    bot_link = f"https://t.me/{bot.username}?start=ref_{bot_id}"
+    bot_link = f"https://t.me/{config.get('bot_username', '')}?start=ref_{bot_id}"
     
     await callback.message.edit_text(
         f"🔗 <b>Ссылка для бота: {config.get('name')}</b>\n\n"
@@ -1541,12 +1341,7 @@ async def show_stats(callback: CallbackQuery):
     total_referrals = 0
     total_withdraw = 0
     
-    # Загружаем данные пользователей для подсчета
-    users_db = await load_users_db()
-    all_users = users_db.get("users", {})
-    
     for config in bots.values():
-        bot_id = config.get("id")
         stats = config.get("stats", {})
         total_users += stats.get("total_users", 0)
         total_referrals += stats.get("total_referrals", 0)
@@ -1577,18 +1372,11 @@ async def show_bot_stats(callback: CallbackQuery):
     stats = config.get("stats", {})
     daily = config.get("daily_bonus", {})
     
-    # Получаем данные пользователей для этого бота
-    users_db = await load_users_db()
-    bot_users = 0
-    for user_data in users_db.get("users", {}).values():
-        if bot_id in user_data:
-            bot_users += 1
-    
     stats_text = (
         f"📊 <b>Статистика бота: {config.get('name')}</b>\n\n"
-        f"👥 Всего пользователей: <b>{stats.get('total_users', bot_users)}</b>\n"
+        f"👥 Всего пользователей: <b>{stats.get('total_users', 0)}</b>\n"
         f"🔄 Всего рефералов: <b>{stats.get('total_referrals', 0)}</b>\n"
-        f"📈 Конверсия: <b>{f'{stats.get('total_referrals', 0)/max(stats.get('total_users', bot_users), 1)*100:.1f}%' if stats.get('total_users', bot_users) > 0 else '0%'}</b>\n"
+        f"📈 Конверсия: <b>{f'{stats.get('total_referrals', 0)/max(stats.get('total_users', 1), 1)*100:.1f}%' if stats.get('total_users', 0) > 0 else '0%'}</b>\n"
         f"👤 Активных: <b>{stats.get('active_users', 0)}</b>\n"
         f"💰 Выведено: <b>{stats.get('total_withdraw', 0)} {config.get('currency', 'COIN')}</b>\n"
         f"🎁 Ежедневный бонус: <b>{'✅' if daily.get('enabled') else '❌'}</b>\n"
@@ -1692,6 +1480,17 @@ async def user_daily_bonus(callback: CallbackQuery):
         return
     
     user_data = await get_user_data(callback.from_user.id, bot_id)
+    if not user_data:
+        user_data = {
+            "balance": 0,
+            "referrals": [],
+            "total_earned": 0,
+            "withdrawn": 0,
+            "daily_bonus_claimed": None,
+            "promocodes_used": [],
+            "join_date": datetime.now().isoformat()
+        }
+    
     last_claim = user_data.get("daily_bonus_claimed")
     
     now = datetime.now()
@@ -1731,7 +1530,7 @@ async def user_link(callback: CallbackQuery):
         return
     
     user_id = callback.from_user.id
-    link = f"https://t.me/{bot.username}?start=ref_{bot_id}_{user_id}"
+    link = f"https://t.me/{config.get('bot_username', '')}?start=ref_{bot_id}_{user_id}"
     
     await callback.answer()
     await callback.message.edit_text(
